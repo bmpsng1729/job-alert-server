@@ -11,15 +11,20 @@ import com.jobalert.server.adapter.in.web.security.SessionTokens;
 import com.jobalert.server.adapter.out.repository.JobJpaRepository;
 import com.jobalert.server.adapter.out.repository.UserJobJpaRepository;
 import com.jobalert.server.adapter.out.repository.UserJpaRepository;
+import com.jobalert.server.adapter.out.repository.entity.AgeRelaxationEmbeddable;
+import com.jobalert.server.adapter.out.repository.entity.JobFeeEmbeddable;
 import com.jobalert.server.adapter.out.repository.entity.JpaJobEntity;
 import com.jobalert.server.adapter.out.repository.entity.JpaJobPostEntity;
 import com.jobalert.server.adapter.out.repository.entity.JpaPostQualificationEntity;
 import com.jobalert.server.adapter.out.repository.entity.JpaUserJobEntity;
 import com.jobalert.server.adapter.out.repository.entity.UserJobId;
+import com.jobalert.server.domain.model.AgeRelaxationGroup;
 import com.jobalert.server.domain.model.AllowedGender;
 import com.jobalert.server.domain.model.Category;
 import com.jobalert.server.domain.model.Consent;
 import com.jobalert.server.domain.model.ConsentPurpose;
+import com.jobalert.server.domain.model.FeeCategory;
+import com.jobalert.server.domain.model.FeeGender;
 import com.jobalert.server.domain.model.Gender;
 import com.jobalert.server.domain.model.JobStatus;
 import com.jobalert.server.domain.model.Qualification;
@@ -31,6 +36,7 @@ import com.jobalert.server.service.port.in.ProfileUseCase;
 import com.jobalert.server.service.port.out.ConsentRepository;
 import com.jobalert.server.service.port.out.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -232,6 +238,111 @@ class StudentJobTests {
 	@Test
 	void needsALogin() throws Exception {
 		mvc.perform(get("/me/jobs")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void detailsExplainTheMatchAndTheFee() throws Exception {
+		Qualification degree = new Qualification(QualificationLevel.UG, "Civil Engineering", null, 2023,
+				new BigDecimal("71.25"), QualificationStatus.COMPLETED);
+		profileUseCase.update(new UpdateProfileCommand(userId, LocalDate.of(1998, 6, 1), Gender.FEMALE,
+				Category.OBC_NCL, "JH", "Ranchi", false, false, List.of(degree)));
+		JpaJobPostEntity engineer = new JpaJobPostEntity(null, "Engineer", 5, 21, 27, LocalDate.of(2026, 1, 1),
+				AllowedGender.ANY, "JH", 44900, 142400, "Level 7",
+				List.of(new JpaPostQualificationEntity(null, QualificationLevel.UG, "Civil Engineering",
+						new BigDecimal("60"))),
+				Set.of(new AgeRelaxationEmbeddable(AgeRelaxationGroup.OBC_NCL, 3),
+						new AgeRelaxationEmbeddable(AgeRelaxationGroup.SC, 5)));
+		Long jobId = jobs.save(new JpaJobEntity(null, "Sample Board", "01/2026", "Exam", today.minusDays(5), today,
+				today.plusDays(60), "https://example.com", "https://example.com/a.pdf", "Fill the form\r\nPay the fee",
+				"Photo\n\n Signature \n", JobStatus.PUBLISHED, null, adminId,
+				List.of(engineer, post("Professor", QualificationLevel.PHD, 90000)),
+				Set.of(new JobFeeEmbeddable(FeeCategory.ANY, FeeGender.ANY, 100),
+						new JobFeeEmbeddable(FeeCategory.ANY, FeeGender.FEMALE, 0)))).getId();
+
+		String checks = "$.eligiblePosts[0].checks.";
+		read("/" + jobId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.title").value("Exam"))
+				.andExpect(jsonPath("$.examDate").value(today.plusDays(60).toString()))
+				.andExpect(jsonPath("$.officialUrl").value("https://example.com"))
+				.andExpect(jsonPath("$.notificationPdfUrl").value("https://example.com/a.pdf"))
+				.andExpect(jsonPath("$.howToApply", contains("Fill the form", "Pay the fee")))
+				.andExpect(jsonPath("$.documentsRequired", contains("Photo", "Signature")))
+				.andExpect(jsonPath("$.appliedAt").value(nullValue()))
+				.andExpect(jsonPath("$.closed").value(false))
+				.andExpect(jsonPath("$.fee").value(0))
+				.andExpect(jsonPath("$.eligiblePosts[*].postName", contains("Engineer")))
+				.andExpect(jsonPath("$.eligiblePosts[0].salaryMax").value(142400))
+				.andExpect(jsonPath(checks + "neededLevel").value("UG"))
+				.andExpect(jsonPath(checks + "neededDiscipline").value("Civil Engineering"))
+				.andExpect(jsonPath(checks + "neededPercentage").value(60.0))
+				.andExpect(jsonPath(checks + "yourPercentage").value(71.25))
+				.andExpect(jsonPath(checks + "maxAge").value(27))
+				.andExpect(jsonPath(checks + "relaxationGroup").value("OBC_NCL"))
+				.andExpect(jsonPath(checks + "extraYears").value(3))
+				.andExpect(jsonPath(checks + "yourAge").value(27))
+				.andExpect(jsonPath(checks + "genderAllowed").value("ANY"))
+				.andExpect(jsonPath(checks + "yourGender").value("FEMALE"))
+				.andExpect(jsonPath(checks + "stateCode").value("JH"))
+				.andExpect(jsonPath(checks + "yourStateCode").value("JH"));
+	}
+
+	@Test
+	void detailsLeaveUnknownValuesEmpty() throws Exception {
+		Long jobId = job("Exam", JobStatus.PUBLISHED, null, post("Clerk", QualificationLevel.TWELFTH, null));
+
+		read("/" + jobId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.closed").value(false))
+				.andExpect(jsonPath("$.fee").value(nullValue()))
+				.andExpect(jsonPath("$.documentsRequired", empty()))
+				.andExpect(jsonPath("$.howToApply", empty()))
+				.andExpect(jsonPath("$.eligiblePosts[0].checks.neededLevel").value("12TH"))
+				.andExpect(jsonPath("$.eligiblePosts[0].checks.yourLevel").value("UG"))
+				.andExpect(jsonPath("$.eligiblePosts[0].checks.yourAge").value(nullValue()))
+				.andExpect(jsonPath("$.eligiblePosts[0].checks.extraYears").value(nullValue()));
+	}
+
+	@Test
+	void detailsSayWhenAJobIsClosed() throws Exception {
+		Long past = job("Past", today.minusDays(1), 100);
+		Long closedEarly = job("Closed early", JobStatus.CLOSED, today, post("Clerk", QualificationLevel.UG, 1));
+
+		read("/" + past).andExpect(jsonPath("$.closed").value(true));
+		read("/" + closedEarly).andExpect(jsonPath("$.closed").value(true));
+	}
+
+	@Test
+	void detailsAreHiddenUnlessTheJobMatchesOrWasAppliedFor() throws Exception {
+		Long draft = job("Draft", JobStatus.DRAFT, today, post("Clerk", QualificationLevel.UG, 1));
+		apply(userId, draft);
+		Long doctorsOnly = job("Doctors", JobStatus.PUBLISHED, today, post("Professor", QualificationLevel.PHD, 1));
+		Long other = job("Open", today, 100);
+
+		isNotFound(session, draft);
+		isNotFound(session, doctorsOnly);
+		isNotFound(session, -1L);
+		isNotFound(sessionOf(newUser("google-2")), other);
+
+		apply(userId, doctorsOnly);
+		read("/" + doctorsOnly).andExpect(status().isOk())
+				.andExpect(jsonPath("$.appliedAt").value("2026-01-02T03:04:05Z"))
+				.andExpect(jsonPath("$.eligiblePosts", empty()));
+
+		for (Consent consent : consentRepository.findActiveByUserId(userId)) {
+			consentRepository.save(consent.withdraw());
+		}
+		isNotFound(session, other);
+		read("/" + doctorsOnly).andExpect(status().isOk()).andExpect(jsonPath("$.fee").value(nullValue()));
+	}
+
+	@Test
+	void detailsNeedALoginAndANumber() throws Exception {
+		mvc.perform(get("/me/jobs/1")).andExpect(status().isUnauthorized());
+		refuses("/abc", "id has an invalid value");
+	}
+
+	private void isNotFound(Cookie cookie, Long jobId) throws Exception {
+		read(cookie, "/" + jobId).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error").value("Job not found"));
 	}
 
 	private Long newUser(String googleSub) {

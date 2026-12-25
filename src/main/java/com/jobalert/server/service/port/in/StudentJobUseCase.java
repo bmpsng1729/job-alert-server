@@ -2,6 +2,7 @@ package com.jobalert.server.service.port.in;
 
 import com.jobalert.server.domain.model.JobSort;
 import com.jobalert.server.domain.model.JobView;
+import com.jobalert.server.domain.model.StudentJobDetails;
 import com.jobalert.server.domain.model.StudentJobPage;
 
 public interface StudentJobUseCase {
@@ -11,4 +12,10 @@ public interface StudentJobUseCase {
 	 * To do and missed are empty until the account is active and the profile consent is given.
 	 */
 	StudentJobPage list(Long userId, JobView view, JobSort sort, int page);
+
+	/**
+	 * Returns one job in full. Throws JobNotFoundException if the job does not exist, is a draft, or neither
+	 * matches the student nor was applied for by them.
+	 */
+	StudentJobDetails getDetails(Long userId, Long jobId);
 }

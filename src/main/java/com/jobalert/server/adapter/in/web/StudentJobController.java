@@ -1,8 +1,10 @@
 package com.jobalert.server.adapter.in.web;
 
+import com.jobalert.server.adapter.in.web.dto.StudentJobDetailsResponse;
 import com.jobalert.server.adapter.in.web.dto.StudentJobPageResponse;
 import com.jobalert.server.domain.model.JobSort;
 import com.jobalert.server.domain.model.JobView;
+import com.jobalert.server.domain.model.StudentJobDetails;
 import com.jobalert.server.domain.model.StudentJobPage;
 import com.jobalert.server.domain.model.User;
 import com.jobalert.server.service.port.in.StudentJobUseCase;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,6 +47,15 @@ public class StudentJobController {
 		}
 		StudentJobPage result = studentJobUseCase.list(user.getId(), textToView(view), textToSort(sort), page);
 		return StudentJobPageResponse.of(result);
+	}
+
+	@GetMapping("/{id}")
+	@Operation(summary = "Job details, with checks and fee",
+			description = "checks shows why the student is eligible for each post. Returns 404 for a job that neither "
+					+ "matches the student nor was applied for by them.")
+	public StudentJobDetailsResponse getJob(@AuthenticationPrincipal User user, @PathVariable Long id) {
+		StudentJobDetails result = studentJobUseCase.getDetails(user.getId(), id);
+		return StudentJobDetailsResponse.of(result);
 	}
 
 	private static JobView textToView(String text) {

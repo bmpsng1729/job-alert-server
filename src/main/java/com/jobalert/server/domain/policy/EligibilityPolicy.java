@@ -4,13 +4,16 @@ import com.jobalert.server.domain.model.AgeRelaxation;
 import com.jobalert.server.domain.model.AgeRelaxationGroup;
 import com.jobalert.server.domain.model.AllowedGender;
 import com.jobalert.server.domain.model.Category;
+import com.jobalert.server.domain.model.EligiblePost;
 import com.jobalert.server.domain.model.JobPost;
 import com.jobalert.server.domain.model.PostQualification;
 import com.jobalert.server.domain.model.Profile;
 import com.jobalert.server.domain.model.Qualification;
 import com.jobalert.server.domain.model.QualificationLevel;
+import com.jobalert.server.domain.model.QualificationMatch;
 import com.jobalert.server.domain.model.QualificationStatus;
 import java.time.LocalDate;
+import java.time.Period;
 
 /** Decides whether a student may apply for a post. */
 public final class EligibilityPolicy {
@@ -22,7 +25,17 @@ public final class EligibilityPolicy {
 		return genderMatches(student, post)
 				&& stateMatches(student, post)
 				&& ageMatches(student, post)
-				&& anyQualificationMatches(student, post);
+				&& findQualificationMatch(student, post) != null;
+	}
+
+	/** Shows which of the student's details match the post. Call this only for a post they are eligible for. */
+	public static EligiblePost explain(Profile student, JobPost post) {
+		Integer age = null;
+		if (post.ageAsOn() != null) {
+			age = Period.between(student.dob(), post.ageAsOn()).getYears();
+		}
+		return new EligiblePost(post, findQualificationMatch(student, post), findAgeRelaxation(student, post), age,
+				student.gender(), student.stateCode());
 	}
 
 	private static boolean genderMatches(Profile student, JobPost post) {
@@ -50,7 +63,11 @@ public final class EligibilityPolicy {
 		if (post.maxAge() != null) {
 			// With a maximum of 27, the 27th birthday must come after the date. This is how notifications
 			// usually state it: "born not earlier than 02-01-1999" for 27 years on 01-01-2026.
-			int maxAge = post.maxAge() + extraYears(student, post);
+			int maxAge = post.maxAge();
+			AgeRelaxation relaxation = findAgeRelaxation(student, post);
+			if (relaxation != null) {
+				maxAge = maxAge + relaxation.extraYears();
+			}
 			LocalDate reachesMaxAge = student.dob().plusYears(maxAge);
 			if (!reachesMaxAge.isAfter(ageAsOn)) {
 				return false;
@@ -59,12 +76,13 @@ public final class EligibilityPolicy {
 		return true;
 	}
 
-	/** Relaxations are not added together. The student gets the largest one that applies. */
-	private static int extraYears(Profile student, JobPost post) {
-		int largest = 0;
+	/** Relaxations are not added together. Returns the largest one that applies, or null when none does. */
+	private static AgeRelaxation findAgeRelaxation(Profile student, JobPost post) {
+		AgeRelaxation largest = null;
 		for (AgeRelaxation relaxation : post.ageRelaxations()) {
-			if (belongsTo(student, relaxation.appliesTo()) && relaxation.extraYears() > largest) {
-				largest = relaxation.extraYears();
+			if (belongsTo(student, relaxation.appliesTo())
+					&& (largest == null || relaxation.extraYears() > largest.extraYears())) {
+				largest = relaxation;
 			}
 		}
 		return largest;
@@ -80,15 +98,16 @@ public final class EligibilityPolicy {
 		};
 	}
 
-	private static boolean anyQualificationMatches(Profile student, JobPost post) {
+	/** Any one qualification is enough. Returns the first match, or null when there is none. */
+	private static QualificationMatch findQualificationMatch(Profile student, JobPost post) {
 		for (PostQualification needed : post.qualifications()) {
 			for (Qualification owned : student.qualifications()) {
 				if (qualificationMatches(owned, needed)) {
-					return true;
+					return new QualificationMatch(needed, owned);
 				}
 			}
 		}
-		return false;
+		return null;
 	}
 
 	private static boolean qualificationMatches(Qualification owned, PostQualification needed) {

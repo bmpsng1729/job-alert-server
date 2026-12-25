@@ -1,19 +1,24 @@
 package com.jobalert.server.service.service;
 
+import com.jobalert.server.domain.exception.JobNotFoundException;
 import com.jobalert.server.domain.model.Consent;
 import com.jobalert.server.domain.model.ConsentPurpose;
+import com.jobalert.server.domain.model.EligiblePost;
 import com.jobalert.server.domain.model.Job;
 import com.jobalert.server.domain.model.JobCounts;
+import com.jobalert.server.domain.model.JobDetails;
 import com.jobalert.server.domain.model.JobPost;
 import com.jobalert.server.domain.model.JobSort;
 import com.jobalert.server.domain.model.JobStatus;
 import com.jobalert.server.domain.model.JobView;
 import com.jobalert.server.domain.model.Profile;
 import com.jobalert.server.domain.model.StudentJob;
+import com.jobalert.server.domain.model.StudentJobDetails;
 import com.jobalert.server.domain.model.StudentJobPage;
 import com.jobalert.server.domain.model.User;
 import com.jobalert.server.domain.model.UserStatus;
 import com.jobalert.server.domain.policy.EligibilityPolicy;
+import com.jobalert.server.domain.policy.FeePolicy;
 import com.jobalert.server.service.port.in.StudentJobUseCase;
 import com.jobalert.server.service.port.out.ConsentRepository;
 import com.jobalert.server.service.port.out.JobRepository;
@@ -75,6 +80,44 @@ class StudentJobServiceImpl implements StudentJobUseCase {
 
 		// Step 3: cut out the page.
 		return cutPage(jobs, page, counts);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public StudentJobDetails getDetails(Long userId, Long jobId) {
+		// Step 1: find the job. Students never see drafts.
+		JobDetails details = jobRepository.findDetails(jobId).orElseThrow(JobNotFoundException::new);
+		Job job = details.job();
+		if (job.status() == JobStatus.DRAFT) {
+			throw new JobNotFoundException();
+		}
+
+		// Step 2: check that the job belongs to this student, by the same rules as the lists.
+		Optional<Profile> profile = findUsableProfile(userId);
+		Instant appliedAt = jobRepository.findAppliedTimes(userId).get(jobId);
+		List<JobPost> matchingPosts = findEligiblePosts(profile, job);
+		if (appliedAt == null && matchingPosts.isEmpty()) {
+			throw new JobNotFoundException();
+		}
+
+		// Step 3: explain why each post matches, and find the student's fee.
+		List<EligiblePost> eligiblePosts = new ArrayList<>();
+		for (JobPost post : matchingPosts) {
+			eligiblePosts.add(EligibilityPolicy.explain(profile.get(), post));
+		}
+		Integer fee = null;
+		if (profile.isPresent()) {
+			fee = FeePolicy.findFee(profile.get(), details.fees());
+		}
+
+		return new StudentJobDetails(details, appliedAt, isClosed(job), fee, eligiblePosts);
+	}
+
+	private boolean isClosed(Job job) {
+		if (job.status() == JobStatus.CLOSED) {
+			return true;
+		}
+		return job.applyEnd() != null && job.applyEnd().isBefore(LocalDate.now(INDIA));
 	}
 
 	/** Returns nothing if the student may not be matched with jobs. */

@@ -51,7 +51,7 @@ public record QualificationDto(
 	}
 
 	/** Java names cannot start with a digit, so 10TH and 12TH need their own names. */
-	private static String levelToText(QualificationLevel level) {
+	static String levelToText(QualificationLevel level) {
 		if (level == QualificationLevel.TENTH) {
 			return "10TH";
 		}

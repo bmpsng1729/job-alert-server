@@ -4,6 +4,7 @@ import com.jobalert.server.adapter.out.repository.entity.JpaJobEntity;
 import com.jobalert.server.adapter.out.repository.entity.JpaUserJobEntity;
 import com.jobalert.server.adapter.out.repository.mapper.JobEntityMapper;
 import com.jobalert.server.domain.model.Job;
+import com.jobalert.server.domain.model.JobDetails;
 import com.jobalert.server.service.port.out.JobRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,6 +13,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /** Posts are loaded while mapping, so call this inside a transaction. */
@@ -41,6 +43,11 @@ class JobRepositoryAdapter implements JobRepository {
 	@Override
 	public List<Job> findByIds(Collection<Long> ids) {
 		return toDomain(jobs.findAllById(ids));
+	}
+
+	@Override
+	public Optional<JobDetails> findDetails(Long jobId) {
+		return jobs.findById(jobId).map(mapper::toDetails);
 	}
 
 	@Override
