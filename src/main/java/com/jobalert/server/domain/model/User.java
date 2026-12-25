@@ -37,6 +37,13 @@ public class User {
 		this.fullName = fullName;
 	}
 
+	/** The profile is finished. An active or blocked account stays as it is. */
+	public void finishOnboarding() {
+		if (status == UserStatus.ONBOARDING) {
+			status = UserStatus.ACTIVE;
+		}
+	}
+
 	public void block() {
 		status = UserStatus.BLOCKED;
 	}

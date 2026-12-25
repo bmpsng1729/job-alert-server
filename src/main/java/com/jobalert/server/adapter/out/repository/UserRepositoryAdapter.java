@@ -25,6 +25,11 @@ class UserRepositoryAdapter implements UserRepository {
 	}
 
 	@Override
+	public Optional<User> findByIdForUpdate(Long id) {
+		return users.findWithLockById(id).map(mapper::toDomain);
+	}
+
+	@Override
 	public Optional<User> findByGoogleSub(String googleSub) {
 		return users.findByGoogleSub(googleSub).map(mapper::toDomain);
 	}

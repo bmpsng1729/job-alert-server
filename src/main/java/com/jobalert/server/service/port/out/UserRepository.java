@@ -7,6 +7,9 @@ public interface UserRepository {
 
 	Optional<User> findById(Long id);
 
+	/** Also locks the user until the transaction ends, so other changes to the same user wait. */
+	Optional<User> findByIdForUpdate(Long id);
+
 	Optional<User> findByGoogleSub(String googleSub);
 
 	/**
