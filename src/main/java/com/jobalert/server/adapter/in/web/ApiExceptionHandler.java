@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
@@ -59,6 +60,13 @@ public class ApiExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	ErrorResponse handle(MethodArgumentNotValidException e) {
 		return new ErrorResponse(e.getBindingResult().getAllErrors().getFirst().getDefaultMessage());
+	}
+
+	/** A value in the URL has the wrong type, such as page=abc. */
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse handle(MethodArgumentTypeMismatchException e) {
+		return new ErrorResponse(e.getName() + " has an invalid value");
 	}
 
 	@ExceptionHandler

@@ -20,15 +20,18 @@ Hexagonal architecture. Everything is under `com.jobalert.server`:
 
 ```text
 domain                     core business concepts, plain Java
-  model                    main objects: User, UserStatus, GoogleAccount, Consent, Profile, Qualification
+  model                    main objects: User, UserStatus, GoogleAccount, Consent, Profile, Qualification, Job, JobPost,
+                           StudentJob
   exception                business errors
-  policy                   business rules, such as eligibility (empty for now)
+  policy                   business rules, such as EligibilityPolicy
 service                    what the app can do
-  port/in                  interfaces for what the app offers: AuthUseCase, ConsentUseCase, ProfileUseCase
+  port/in                  interfaces for what the app offers: AuthUseCase, ConsentUseCase, ProfileUseCase,
+                           StudentJobUseCase
   port/out                 interfaces for what the app needs: UserRepository, ConsentRepository, ProfileRepository,
-                           GoogleTokenPort
+                           JobRepository, GoogleTokenPort
   command                  inputs to the use cases
-  service                  the use cases: AuthServiceImpl, ConsentServiceImpl, ProfileServiceImpl
+  service                  the use cases: AuthServiceImpl, ConsentServiceImpl, ProfileServiceImpl,
+                           StudentJobServiceImpl
 adapter                    connects the app to the outside world
   in/web                   controllers, error handling, route security
     dto                    JSON shapes of requests and responses
@@ -80,6 +83,36 @@ config                     Swagger and CORS settings
 - In a qualification only `level` and `status` are required.
 - The student must have given the `profile` consent (otherwise 403) and be 18 or older (otherwise 400).
 - The first save changes the account from `ONBOARDING` to `ACTIVE`.
+
+## My jobs
+`GET /me/jobs?view=todo&sort=last_date&page=0` returns one page of 20 jobs. All three parameters are optional,
+and the values above are the defaults.
+
+- `view=todo`: published jobs the student matches, has not applied for, and whose last date has not passed.
+- `view=missed`: the same, but the last date has passed. It also includes closed jobs.
+- `view=applied`: jobs the student applied for, even if they no longer match. `eligiblePosts` can then be empty.
+- `sort=last_date` puts the soonest last date first. `sort=salary` puts the highest `startingPay` first.
+  Jobs without a last date or pay go last.
+- `counts` has the size of all three lists, for the tabs.
+- `todo` and `missed` are empty until the account is active and the `profile` consent is given.
+
+```json
+{
+  "jobs": [
+    {"id": 1, "organisation": "Sample Board", "advtNo": "01/2026", "title": "Support staff recruitment",
+     "applyStart": "2026-01-01", "applyEnd": "2026-01-31", "examDate": null, "appliedAt": null,
+     "startingPay": 19900,
+     "eligiblePosts": [{"id": 11, "postName": "Clerk", "vacancies": 45, "salaryMin": 19900,
+                        "salaryMax": 63200, "payLevel": "Level 2"}]}
+  ],
+  "page": 0, "size": 20, "totalJobs": 1, "totalPages": 1,
+  "counts": {"todo": 1, "applied": 0, "missed": 0}
+}
+```
+
+The matching rules are in `EligibilityPolicy`:
+- With a maximum age of 27, the student must still be under 27 on the `age_as_on` date.
+- A higher qualification counts for a lower one only if the post asks for no subject or minimum marks at that level.
 
 ## Test
 `.\mvnw.cmd test` (uses the in-memory database)
