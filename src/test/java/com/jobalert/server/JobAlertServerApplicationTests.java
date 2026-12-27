@@ -12,7 +12,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "app.client-origin=http://localhost:5173")
+@SpringBootTest(properties = {"app.client-origin=http://localhost:5173",
+		"app.letter.message=Keep going", "app.letter.shayari=First line, | Second line"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class JobAlertServerApplicationTests {
@@ -27,6 +28,15 @@ class JobAlertServerApplicationTests {
 				.andExpect(jsonPath("$.status").value("UP"))
 				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
 				.andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+	}
+
+	@Test
+	void anyoneCanReadTheLetter() throws Exception {
+		mvc.perform(get("/letter"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Keep going"))
+				.andExpect(jsonPath("$.shayari[0]").value("First line,"))
+				.andExpect(jsonPath("$.shayari[1]").value("Second line"));
 	}
 
 	@Test

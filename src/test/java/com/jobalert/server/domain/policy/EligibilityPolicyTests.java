@@ -84,17 +84,18 @@ class EligibilityPolicyTests {
 	void disciplineAndMarksMustMatch() {
 		assertThat(qualifies(GRADUATE, needs(QualificationLevel.UG, "civil engineering", "60"))).isTrue();
 		assertThat(qualifies(GRADUATE, needs(QualificationLevel.UG, "Law", null))).isFalse();
-		assertThat(qualifies(GRADUATE, needs(QualificationLevel.UG, null, "60.01"))).isFalse();
+		// Marks are not checked for now
+		assertThat(qualifies(GRADUATE, needs(QualificationLevel.UG, null, "99"))).isTrue();
 
 		Qualification noDetails = completed(QualificationLevel.UG, null, null);
 		assertThat(qualifies(noDetails, needs(QualificationLevel.UG, null, null))).isTrue();
 		assertThat(qualifies(noDetails, needs(QualificationLevel.UG, "Law", null))).isFalse();
-		assertThat(qualifies(noDetails, needs(QualificationLevel.UG, null, "50"))).isFalse();
+		assertThat(qualifies(noDetails, needs(QualificationLevel.UG, null, "50"))).isTrue();
 	}
 
 	@Test
-	void aHigherQualificationDoesNotProveLowerMarksOrSubjects() {
-		assertThat(qualifies(GRADUATE, needs(QualificationLevel.TWELFTH, null, "50"))).isFalse();
+	void aHigherQualificationDoesNotProveLowerSubjects() {
+		assertThat(qualifies(GRADUATE, needs(QualificationLevel.TWELFTH, null, "50"))).isTrue();
 		assertThat(qualifies(GRADUATE, needs(QualificationLevel.TWELFTH, "Civil Engineering", null))).isFalse();
 	}
 

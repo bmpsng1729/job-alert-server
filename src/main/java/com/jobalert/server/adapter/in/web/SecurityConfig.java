@@ -35,7 +35,7 @@ import org.springframework.web.util.WebUtils;
 public class SecurityConfig {
 
 	private static final List<String> PUBLIC_ROUTES = List.of(
-			"/auth/google", "/auth/logout", "/health",
+			"/auth/google", "/auth/logout", "/health", "/letter",
 			"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**");
 
 	private static final String ADMIN_ROLE = "ADMIN";

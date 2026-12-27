@@ -109,23 +109,28 @@ public final class EligibilityPolicy {
 		return null;
 	}
 
+	/**
+	 * Marks are not checked for now, because the profile form does not ask students for them. The website shows the
+	 * minimum marks, so students can check them. To check marks again, use the commented lines below.
+	 */
 	private static boolean qualificationMatches(Qualification owned, PostQualification needed) {
 		if (owned.status() != QualificationStatus.COMPLETED) {
 			return false;
 		}
 
-		// A higher level proves a lower one was passed, but not its subject or marks.
+		// A higher level proves a lower one was passed, but not its subject.
 		if (owned.level() != needed.level()) {
-			boolean onlyLevelNeeded = needed.discipline() == null && needed.minPercentage() == null;
+			// boolean onlyLevelNeeded = needed.discipline() == null && needed.minPercentage() == null;
+			boolean onlyLevelNeeded = needed.discipline() == null;
 			return onlyLevelNeeded && QualificationPolicy.includes(owned.level(), needed.level());
 		}
 
 		if (needed.discipline() != null && !needed.discipline().equalsIgnoreCase(owned.discipline())) {
 			return false;
 		}
-		if (needed.minPercentage() != null) {
-			return owned.percentage() != null && owned.percentage().compareTo(needed.minPercentage()) >= 0;
-		}
+		// if (needed.minPercentage() != null) {
+		// 	return owned.percentage() != null && owned.percentage().compareTo(needed.minPercentage()) >= 0;
+		// }
 		return true;
 	}
 }

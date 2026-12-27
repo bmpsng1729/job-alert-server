@@ -66,6 +66,10 @@ config                     Swagger and CORS settings
 - In production use HTTPS, leave out `COOKIE_SECURE`, and host the app and API on the same site
   (such as `example.in` and `api.example.in`), or browsers will not send the cookie.
 
+## Letter on the home page
+`GET /letter` needs no login: `{"message": "Keep going...", "shayari": ["line 1", "line 2"]}`.
+Change the text with `LETTER_MESSAGE` and `LETTER_SHAYARI` (a `|` starts a new line), then restart.
+
 ## Consents
 - `GET /me/consents` returns the current choice for `profile`, `emailAlerts` and `whatsappAlerts`.
 - `PUT /me/consents` takes all three choices and the notice version the student was shown:
@@ -163,7 +167,8 @@ doing either twice is fine. `PUT` returns 404 in the same cases as the job detai
 ### Matching rules
 The matching rules are in `EligibilityPolicy`:
 - With a maximum age of 27, the student must still be under 27 on the `age_as_on` date.
-- A higher qualification counts for a lower one only if the post asks for no subject or minimum marks at that level.
+- A higher qualification counts for a lower one only if the post asks for no subject at that level.
+- Minimum marks are not checked for now, because students are not asked for marks. The website shows the minimum instead.
 
 ## Admin
 Set `ADMIN_EMAILS` in `.env` to the Google account emails that may use `/admin`, separated by commas, and restart.

@@ -221,17 +221,18 @@ class StudentJobTests {
 		assertEmpty("");
 	}
 
-	/** The profile form does not ask for subject or marks, so we do not know if the student is eligible. */
+	/** The profile form does not ask for a subject, so we do not know if the student is eligible. Marks are not checked. */
 	@Test
-	void neverShowsPostsThatNeedASubjectOrMarks() throws Exception {
+	void hidesPostsThatNeedASubjectButNotPostsThatNeedMarks() throws Exception {
 		Long id = job("Open", today, 100);
 		jdbc.update("UPDATE post_qualifications SET discipline = 'Law'");
 		assertEmpty("?view=all");
 		mvc.perform(get("/me/jobs/" + id).cookie(session)).andExpect(status().isNotFound());
 
-		jdbc.update("UPDATE post_qualifications SET discipline = NULL, min_percentage = 0");
-		assertEmpty("?view=all");
-		mvc.perform(get("/me/jobs/" + id).cookie(session)).andExpect(status().isNotFound());
+		jdbc.update("UPDATE post_qualifications SET discipline = NULL, min_percentage = 60");
+		assertTitles("?view=all", "Open");
+		mvc.perform(get("/me/jobs/" + id).cookie(session)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.eligiblePosts[0].checks.neededPercentage").value(60.0));
 
 		jdbc.update("UPDATE post_qualifications SET min_percentage = NULL");
 		assertTitles("?view=all", "Open");
