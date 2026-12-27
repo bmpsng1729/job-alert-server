@@ -18,11 +18,11 @@ class AuthServiceImplTests {
 	@Test
 	void twoFirstSignInsAtTheSameMomentShareOneUser() {
 		UserRepository users = mock();
-		User createdByTheOther = User.register("google-1", "a@example.com", "A");
+		User createdByTheOther = User.register("google-1", "a@example.com", "A", null);
 		when(users.findByGoogleSub("google-1")).thenReturn(Optional.empty(), Optional.of(createdByTheOther));
 		when(users.save(any())).thenThrow(new UserAlreadyExistsException(null));
 		var service = new AuthServiceImpl(
-				token -> new GoogleAccount("google-1", "a@example.com", "A"), users);
+				token -> new GoogleAccount("google-1", "a@example.com", "A", null), users, mock());
 
 		assertThat(service.signInWithGoogle(new GoogleSignInCommand("token"))).isSameAs(createdByTheOther);
 	}

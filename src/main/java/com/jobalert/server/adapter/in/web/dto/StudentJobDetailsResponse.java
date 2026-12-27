@@ -23,13 +23,13 @@ public record StudentJobDetailsResponse(Long id, String organisation, String adv
 		JobDetails details = studentJob.details();
 		Job job = details.job();
 		return new StudentJobDetailsResponse(job.id(), job.organisation(), job.advtNo(), job.title(),
-				job.applyStart(), job.applyEnd(), job.examDate(), details.officialUrl(), details.notificationPdfUrl(),
+				job.applyStart(), job.applyEnd(), job.examDate(), job.officialUrl(), details.notificationPdfUrl(),
 				splitLines(details.documentsRequired()), splitLines(details.howToApply()), studentJob.appliedAt(),
 				studentJob.closed(), studentJob.fee(), posts);
 	}
 
 	/** The database keeps these texts with one item on each line. Empty lines are left out. */
-	private static List<String> splitLines(String text) {
+	static List<String> splitLines(String text) {
 		List<String> items = new ArrayList<>();
 		if (text == null) {
 			return items;

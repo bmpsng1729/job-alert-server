@@ -20,6 +20,8 @@ import com.jobalert.server.service.port.out.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +90,21 @@ class ProfileTests {
 				.andExpect(jsonPath("$.pwbd").value(nullValue()))
 				.andExpect(jsonPath("$.updatedAt").value(nullValue()))
 				.andExpect(jsonPath("$.qualifications.length()").value(0));
+	}
+
+	@Test
+	void savesManyQualificationsAtOnce() throws Exception {
+		String[] levels = {"10TH", "12TH", "ITI", "DIPLOMA", "UG"};
+		List<String> rows = new ArrayList<>();
+		for (String level : levels) {
+			rows.add("{\"level\":\"" + level + "\",\"status\":\"COMPLETED\"}");
+		}
+		send(profile("2001-02-03", String.join(",", rows))).andExpect(status().isOk());
+
+		ResultActions loaded = read(session).andExpect(jsonPath("$.qualifications.length()").value(5));
+		for (int i = 0; i < levels.length; i++) {
+			loaded.andExpect(jsonPath("$.qualifications[" + i + "].level").value(levels[i]));
+		}
 	}
 
 	@Test
@@ -202,7 +219,7 @@ class ProfileTests {
 	}
 
 	private Long newUser(String googleSub) {
-		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student")).getId();
+		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student", null)).getId();
 	}
 
 	private Cookie sessionOf(Long id) {

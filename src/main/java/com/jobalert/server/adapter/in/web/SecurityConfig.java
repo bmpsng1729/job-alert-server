@@ -2,10 +2,12 @@ package com.jobalert.server.adapter.in.web;
 
 import com.jobalert.server.adapter.in.web.security.SessionTokens;
 import com.jobalert.server.domain.model.User;
+import com.jobalert.server.service.port.out.AdminRepository;
 import com.jobalert.server.service.port.out.UserRepository;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,16 +18,19 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.util.WebUtils;
 
-/** Every route needs a login unless it is listed in PUBLIC_ROUTES. */
+/** Every route needs a login unless it is listed in PUBLIC_ROUTES. Routes under /admin also need an admin. */
 @Configuration
 public class SecurityConfig {
 
@@ -33,8 +38,11 @@ public class SecurityConfig {
 			"/auth/google", "/auth/logout", "/health",
 			"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**");
 
+	private static final String ADMIN_ROLE = "ADMIN";
+
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, SessionTokens sessions, UserRepository users)
+	SecurityFilterChain securityFilterChain(HttpSecurity http, SessionTokens sessions, UserRepository users,
+			AdminRepository admins)
 			throws Exception {
 		RequestMatcher publicRoutes = new OrRequestMatcher(PUBLIC_ROUTES.stream()
 				.<RequestMatcher>map(PathPatternRequestMatcher.withDefaults()::matcher)
@@ -43,6 +51,11 @@ public class SecurityConfig {
 			response.setStatus(401);
 			response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 			response.getWriter().write("{\"error\":\"Please sign in.\"}");
+		};
+		AccessDeniedHandler notAllowed = (request, response, e) -> {
+			response.setStatus(403);
+			response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+			response.getWriter().write("{\"error\":\"Only admins can do this.\"}");
 		};
 
 		return http
@@ -55,13 +68,16 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(publicRoutes).permitAll()
+						.requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/admin/**")).hasRole(ADMIN_ROLE)
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(server -> server
 						// Public routes ignore the cookie, so an expired one cannot block signing in again.
 						.bearerTokenResolver(request -> publicRoutes.matches(request) ? null : sessionToken(request))
 						.authenticationEntryPoint(notSignedIn)
-						.jwt(jwt -> jwt.decoder(sessions.decoder()).jwtAuthenticationConverter(loadUser(users))))
-				.exceptionHandling(errors -> errors.authenticationEntryPoint(notSignedIn))
+						.jwt(jwt -> jwt.decoder(sessions.decoder()).jwtAuthenticationConverter(loadUser(users, admins))))
+				.exceptionHandling(errors -> errors
+						.authenticationEntryPoint(notSignedIn)
+						.accessDeniedHandler(notAllowed))
 				.build();
 	}
 
@@ -70,13 +86,18 @@ public class SecurityConfig {
 		return cookie == null || cookie.getValue().isBlank() ? null : cookie.getValue();
 	}
 
-	/** Reads the user on every request, so blocking or deleting an account takes effect at once. */
-	private static Converter<Jwt, AbstractAuthenticationToken> loadUser(UserRepository users) {
+	/** Reads the user on every request, so blocking an account or removing an admin takes effect at once. */
+	private static Converter<Jwt, AbstractAuthenticationToken> loadUser(UserRepository users,
+			AdminRepository admins) {
 		return jwt -> {
 			User user = users.findById(Long.valueOf(jwt.getSubject()))
 					.filter(found -> !found.isBlocked())
 					.orElseThrow(() -> new InvalidBearerTokenException("Account is not available"));
-			return UsernamePasswordAuthenticationToken.authenticated(user, null, List.of());
+			List<GrantedAuthority> roles = new ArrayList<>();
+			if (admins.findByEmail(user.getEmail()).isPresent()) {
+				roles.add(new SimpleGrantedAuthority("ROLE_" + ADMIN_ROLE));
+			}
+			return UsernamePasswordAuthenticationToken.authenticated(user, null, roles);
 		};
 	}
 }

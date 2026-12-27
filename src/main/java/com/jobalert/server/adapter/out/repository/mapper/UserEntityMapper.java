@@ -10,11 +10,12 @@ public class UserEntityMapper {
 
 	public JpaUserEntity toEntity(User user) {
 		return new JpaUserEntity(user.getId(), user.getGoogleSub(), user.getEmail(), user.getFullName(),
-				user.getPhoneE164(), user.getPhoneVerifiedAt(), user.getStatus(), user.getCreatedAt());
+				user.getPhotoUrl(), user.getPhoneE164(), user.getPhoneVerifiedAt(), user.getStatus(), user.getCreatedAt());
 	}
 
 	public User toDomain(JpaUserEntity entity) {
 		return new User(entity.getId(), entity.getGoogleSub(), entity.getEmail(), entity.getFullName(),
-				entity.getPhoneE164(), entity.getPhoneVerifiedAt(), entity.getStatus(), entity.getCreatedAt());
+				entity.getPhotoUrl(), entity.getPhoneE164(), entity.getPhoneVerifiedAt(), entity.getStatus(),
+				entity.getCreatedAt());
 	}
 }

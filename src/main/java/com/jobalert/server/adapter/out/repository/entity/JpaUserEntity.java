@@ -31,6 +31,9 @@ public class JpaUserEntity {
 
 	private String fullName;
 
+	@Column(length = 1000)
+	private String photoUrl;
+
 	@Column(name = "phone_e164")
 	private String phoneE164;
 
@@ -47,12 +50,13 @@ public class JpaUserEntity {
 	protected JpaUserEntity() {
 	}
 
-	public JpaUserEntity(Long id, String googleSub, String email, String fullName, String phoneE164,
-			Instant phoneVerifiedAt, UserStatus status, Instant createdAt) {
+	public JpaUserEntity(Long id, String googleSub, String email, String fullName, String photoUrl,
+			String phoneE164, Instant phoneVerifiedAt, UserStatus status, Instant createdAt) {
 		this.id = id;
 		this.googleSub = googleSub;
 		this.email = email;
 		this.fullName = fullName;
+		this.photoUrl = photoUrl;
 		this.phoneE164 = phoneE164;
 		this.phoneVerifiedAt = phoneVerifiedAt;
 		this.status = status;
@@ -73,6 +77,10 @@ public class JpaUserEntity {
 
 	public String getFullName() {
 		return fullName;
+	}
+
+	public String getPhotoUrl() {
+		return photoUrl;
 	}
 
 	public String getPhoneE164() {

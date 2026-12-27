@@ -18,4 +18,13 @@ public interface StudentJobUseCase {
 	 * matches the student nor was applied for by them.
 	 */
 	StudentJobDetails getDetails(Long userId, Long jobId);
+
+	/**
+	 * Records that the student applied. Doing it again keeps the first time. It also works after the last date,
+	 * because the student may have applied in time. Throws JobNotFoundException in the same cases as getDetails.
+	 */
+	void markApplied(Long userId, Long jobId);
+
+	/** Undoes markApplied. Does nothing if the job was not marked. */
+	void unmarkApplied(Long userId, Long jobId);
 }

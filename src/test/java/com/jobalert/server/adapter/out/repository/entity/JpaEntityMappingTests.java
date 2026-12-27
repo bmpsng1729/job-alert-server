@@ -269,7 +269,7 @@ class JpaEntityMappingTests {
 	}
 
 	private Long saveUser() {
-		return save(new JpaUserEntity(null, "google-" + System.nanoTime(), "a@example.com", "A", null, null,
+		return save(new JpaUserEntity(null, "google-" + System.nanoTime(), "a@example.com", "A", null, null, null,
 				UserStatus.ACTIVE, TIME)).getId();
 	}
 

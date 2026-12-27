@@ -23,15 +23,15 @@ domain                     core business concepts, plain Java
   model                    main objects: User, UserStatus, GoogleAccount, Consent, Profile, Qualification, Job, JobPost,
                            StudentJob, JobDetails, EligiblePost
   exception                business errors
-  policy                   business rules: EligibilityPolicy and FeePolicy
+  policy                   business rules: EligibilityPolicy, QualificationPolicy and FeePolicy
 service                    what the app can do
   port/in                  interfaces for what the app offers: AuthUseCase, ConsentUseCase, ProfileUseCase,
-                           StudentJobUseCase
+                           StudentJobUseCase, AdminJobUseCase, AdminStudentUseCase
   port/out                 interfaces for what the app needs: UserRepository, ConsentRepository, ProfileRepository,
-                           JobRepository, GoogleTokenPort
+                           JobRepository, StudentRepository, AdminRepository, AuditLogRepository, GoogleTokenPort
   command                  inputs to the use cases
   service                  the use cases: AuthServiceImpl, ConsentServiceImpl, ProfileServiceImpl,
-                           StudentJobServiceImpl
+                           StudentJobServiceImpl, AdminJobServiceImpl, AdminStudentServiceImpl
 adapter                    connects the app to the outside world
   in/web                   controllers, error handling, route security
     dto                    JSON shapes of requests and responses
@@ -52,8 +52,9 @@ config                     Swagger and CORS settings
 ## Login
 - `POST /auth/google` takes `{"credential": "<Google ID token>"}`, creates or updates the user and sets
   an httpOnly `session` cookie. `GET /auth/me` returns the user. `POST /auth/logout` clears the cookie.
+- The user's `photoUrl` is their Google photo, updated at each sign-in. It is `null` if there is none.
 - Every new route needs a login unless it is added to `PUBLIC_ROUTES` in `SecurityConfig`.
-- There are no admin roles yet, so do not add admin routes before those exist.
+- Routes under `/admin` also need an admin. See Admin below.
 - In production use HTTPS, leave out `COOKIE_SECURE`, and host the app and API on the same site
   (such as `example.in` and `api.example.in`), or browsers will not send the cookie.
 
@@ -90,6 +91,7 @@ and the values above are the defaults.
 
 - `view=todo`: published jobs the student matches, has not applied for, and whose last date has not passed.
 - `view=missed`: the same, but the last date has passed. It also includes closed jobs.
+- `view=all`: the `todo` jobs, then the `applied` jobs. The My jobs table uses this.
 - `view=applied`: jobs the student applied for, even if they no longer match. `eligiblePosts` can then be empty.
 - `sort=last_date` puts the soonest last date first. `sort=salary` puts the highest `startingPay` first.
   Jobs without a last date or pay go last.
@@ -100,7 +102,8 @@ and the values above are the defaults.
 {
   "jobs": [
     {"id": 1, "organisation": "Sample Board", "advtNo": "01/2026", "title": "Support staff recruitment",
-     "applyStart": "2026-01-01", "applyEnd": "2026-01-31", "examDate": null, "appliedAt": null,
+     "applyStart": "2026-01-01", "applyEnd": "2026-01-31", "examDate": null,
+     "officialUrl": "https://example.com", "appliedAt": null,
      "startingPay": 19900,
      "eligiblePosts": [{"id": 11, "postName": "Clerk", "vacancies": 45, "salaryMin": 19900,
                         "salaryMax": 63200, "payLevel": "Level 2"}]}
@@ -139,14 +142,53 @@ It returns 404 if the job is a draft, or if the student neither matches it nor a
   a row for the student's category or gender wins over the `ANY` row, and the lower one counts if both exist.
   `job_fees` has no rows for PwBD or ex-servicemen, so a fee waiver for them is not shown.
 
+### Mark as applied
+`PUT /me/jobs/{id}/application` marks a job as applied and `DELETE` undoes it. Both return 204 with no body, and
+doing either twice is fine. `PUT` returns 404 in the same cases as the job details, and it works after the last date.
+
 ### Matching rules
 The matching rules are in `EligibilityPolicy`:
 - With a maximum age of 27, the student must still be under 27 on the `age_as_on` date.
 - A higher qualification counts for a lower one only if the post asks for no subject or minimum marks at that level.
 
+## Admin
+Set `ADMIN_EMAILS` in `.env` to the Google account emails that may use `/admin`, separated by commas, and restart.
+Everyone else who signs in is a student and gets 403. On start the server adds a row to `admins` for each new email,
+because jobs and audit logs point to it. Removing an email removes the access; the row stays.
+`GET /auth/me` returns `adminRole`, which is `null` for students.
+
+- `GET /admin/jobs?status=DRAFT&level=UG&page=0` lists all jobs, newest first, 20 a page. All parameters are optional.
+  With a level, only the posts that a student with that level can apply for are shown.
+- `POST /admin/jobs` creates a job as `DRAFT` or `PUBLISHED`. Students see a published job at once; no alert is sent.
+  It returns 409 if the organisation already has a job with that `advtNo`.
+- `GET /admin/jobs/1` returns one job with all its posts.
+- `PUT /admin/jobs/1` takes the same JSON as `POST` and replaces the whole job. `status` can also be `CLOSED`.
+  A published or closed job cannot become a draft again.
+- `DELETE /admin/jobs/1` deletes the job and returns 204. It returns 409 if a student has applied for the job or was
+  sent an alert about it. Close the job instead.
+- `GET /admin/students?level=UG&stateCode=JH&category=SC&gender=FEMALE&page=0` lists students, newest first, 20 a page.
+  `level` is the highest completed qualification. Students without an active profile consent are left out.
+  Every view is recorded in `audit_logs`.
+
+```json
+{
+  "organisation": "Sample Board", "advtNo": "01/2026", "title": "Support staff recruitment",
+  "applyStart": "2026-01-01", "applyEnd": "2026-01-31", "examDate": null,
+  "officialUrl": "https://example.com", "notificationPdfUrl": null,
+  "documentsRequired": ["10th certificate", "Photo"], "howToApply": ["Fill the form"], "status": "DRAFT",
+  "posts": [
+    {"postName": "Clerk", "vacancies": 45, "minAge": 18, "maxAge": 27, "ageAsOn": "2026-01-01",
+     "genderAllowed": "ANY", "stateCode": null, "salaryMin": 19900, "salaryMax": 63200, "payLevel": "Level 2",
+     "qualifications": [{"level": "12TH", "discipline": null, "minPercentage": null}],
+     "ageRelaxations": [{"appliesTo": "SC", "extraYears": 5}]}
+  ],
+  "fees": [{"category": "ANY", "gender": "ANY", "amount": 100}]
+}
+```
+
 ## Test
 `.\mvnw.cmd test` (uses the in-memory database)
 
 ## Database changes
-Add a new file in `src/main/resources/db/migration`, such as `V2__add_language_to_users.sql`.
+Add a new file in `src/main/resources/db/migration`, such as `V3__add_language_to_users.sql`.
 Flyway runs it on the next start. Never edit a migration that has already run.

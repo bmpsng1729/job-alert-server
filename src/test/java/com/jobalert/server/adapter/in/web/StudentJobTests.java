@@ -3,7 +3,9 @@ package com.jobalert.server.adapter.in.web;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -146,6 +148,7 @@ class StudentJobTests {
 				.andExpect(jsonPath("$.jobs[0].title").value("Exam"))
 				.andExpect(jsonPath("$.jobs[0].organisation").value("Sample Board"))
 				.andExpect(jsonPath("$.jobs[0].applyEnd").value(today.toString()))
+				.andExpect(jsonPath("$.jobs[0].officialUrl").value("https://example.com"))
 				.andExpect(jsonPath("$.jobs[0].appliedAt").value(nullValue()))
 				.andExpect(jsonPath("$.jobs[0].startingPay").value(44900))
 				.andExpect(jsonPath("$.jobs[0].eligiblePosts[*].postName", contains("Clerk", "Officer")))
@@ -228,8 +231,66 @@ class StudentJobTests {
 	}
 
 	@Test
+	void allListsToDoJobsFirstThenAppliedJobs() throws Exception {
+		apply(userId, job("Applied", today, 90000));
+		job("Later", today.plusDays(9), 30000);
+		job("Sooner", today.plusDays(1), 20000);
+		job("Missed", today.minusDays(1), 100);
+
+		assertTitles("?view=all", "Sooner", "Later", "Applied");
+		assertTitles("?view=all&sort=salary", "Later", "Sooner", "Applied");
+	}
+
+	@Test
+	void marksAJobAsAppliedAndUndoesIt() throws Exception {
+		Long jobId = job("Open", today, 100);
+		String path = "/me/jobs/" + jobId + "/application";
+
+		mvc.perform(put(path).cookie(session)).andExpect(status().isNoContent());
+		assertTitles("?view=applied", "Open");
+		assertEmpty("?view=todo");
+
+		// Undoing twice is fine.
+		mvc.perform(delete(path).cookie(session)).andExpect(status().isNoContent());
+		mvc.perform(delete(path).cookie(session)).andExpect(status().isNoContent());
+		assertTitles("?view=todo", "Open");
+		assertEmpty("?view=applied");
+	}
+
+	@Test
+	void markingAgainKeepsTheFirstTime() throws Exception {
+		Long jobId = job("Open", today, 100);
+		apply(userId, jobId);
+
+		mvc.perform(put("/me/jobs/" + jobId + "/application").cookie(session)).andExpect(status().isNoContent());
+		read("/" + jobId).andExpect(jsonPath("$.appliedAt").value("2026-01-02T03:04:05Z"));
+	}
+
+	@Test
+	void marksOnlyJobsTheStudentCanSee() throws Exception {
+		Long draft = job("Draft", JobStatus.DRAFT, today, post("Clerk", QualificationLevel.UG, 1));
+		Long doctorsOnly = job("Doctors", JobStatus.PUBLISHED, today, post("Professor", QualificationLevel.PHD, 1));
+
+		for (Long jobId : List.of(draft, doctorsOnly, -1L)) {
+			mvc.perform(put("/me/jobs/" + jobId + "/application").cookie(session)).andExpect(status().isNotFound());
+		}
+		mvc.perform(put("/me/jobs/" + draft + "/application")).andExpect(status().isUnauthorized());
+		mvc.perform(delete("/me/jobs/" + draft + "/application")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void undoingLeavesOtherStudentsAlone() throws Exception {
+		Long jobId = job("Open", today, 100);
+		Long otherId = newUser("google-2");
+		apply(otherId, jobId);
+
+		mvc.perform(delete("/me/jobs/" + jobId + "/application").cookie(session)).andExpect(status().isNoContent());
+		read(sessionOf(otherId), "?view=applied").andExpect(jsonPath("$.jobs[0].title").value("Open"));
+	}
+
+	@Test
 	void refusesWrongValues() throws Exception {
-		refuses("?view=all", "view must be todo, applied or missed");
+		refuses("?view=other", "view must be all, todo, applied or missed");
 		refuses("?sort=title", "sort must be last_date or salary");
 		refuses("?page=-1", "page must be 0 or more");
 		refuses("?page=abc", "page has an invalid value");
@@ -346,7 +407,7 @@ class StudentJobTests {
 	}
 
 	private Long newUser(String googleSub) {
-		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student")).getId();
+		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student", null)).getId();
 	}
 
 	private Cookie sessionOf(Long id) {

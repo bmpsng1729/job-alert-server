@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component;
 public class GoogleTokenVerifier implements GoogleTokenPort {
 
 	private static final String GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+	/** The size of the photo_url column. */
+	private static final int MAX_PHOTO_URL_LENGTH = 1000;
 	private static final Set<String> GOOGLE_ISSUERS = Set.of("https://accounts.google.com", "accounts.google.com");
 
 	private final NimbusJwtDecoder decoder;
@@ -48,11 +50,21 @@ public class GoogleTokenVerifier implements GoogleTokenPort {
 	public GoogleAccount verify(String idToken) {
 		try {
 			Jwt token = decoder.decode(idToken);
-			return new GoogleAccount(token.getSubject(), token.getClaimAsString("email"), token.getClaimAsString("name"));
+			return new GoogleAccount(token.getSubject(), token.getClaimAsString("email"),
+					token.getClaimAsString("name"), findPhotoUrl(token));
 		} catch (BadJwtException e) {
 			throw new InvalidGoogleTokenException(e);
 		} catch (JwtException e) {
 			throw new GoogleUnavailableException(e);
 		}
+	}
+
+	/** The photo is optional, so one that cannot be used must not stop the sign-in. */
+	private static String findPhotoUrl(Jwt token) {
+		String photoUrl = token.getClaimAsString("picture");
+		if (photoUrl == null || !photoUrl.startsWith("https://") || photoUrl.length() > MAX_PHOTO_URL_LENGTH) {
+			return null;
+		}
+		return photoUrl;
 	}
 }

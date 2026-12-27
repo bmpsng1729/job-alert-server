@@ -149,7 +149,7 @@ class ConsentTests {
 	}
 
 	private Long newUser(String googleSub) {
-		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student")).getId();
+		return userRepository.save(User.register(googleSub, googleSub + "@example.com", "Sample Student", null)).getId();
 	}
 
 	private Cookie sessionOf(Long id) {

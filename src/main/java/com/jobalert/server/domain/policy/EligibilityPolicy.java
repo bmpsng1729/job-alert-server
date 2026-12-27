@@ -9,7 +9,6 @@ import com.jobalert.server.domain.model.JobPost;
 import com.jobalert.server.domain.model.PostQualification;
 import com.jobalert.server.domain.model.Profile;
 import com.jobalert.server.domain.model.Qualification;
-import com.jobalert.server.domain.model.QualificationLevel;
 import com.jobalert.server.domain.model.QualificationMatch;
 import com.jobalert.server.domain.model.QualificationStatus;
 import java.time.LocalDate;
@@ -118,7 +117,7 @@ public final class EligibilityPolicy {
 		// A higher level proves a lower one was passed, but not its subject or marks.
 		if (owned.level() != needed.level()) {
 			boolean onlyLevelNeeded = needed.discipline() == null && needed.minPercentage() == null;
-			return onlyLevelNeeded && includes(owned.level(), needed.level());
+			return onlyLevelNeeded && QualificationPolicy.includes(owned.level(), needed.level());
 		}
 
 		if (needed.discipline() != null && !needed.discipline().equalsIgnoreCase(owned.discipline())) {
@@ -128,16 +127,5 @@ public final class EligibilityPolicy {
 			return owned.percentage() != null && owned.percentage().compareTo(needed.minPercentage()) >= 0;
 		}
 		return true;
-	}
-
-	/** ITI and Diploma can follow 10th, so they do not prove a 12th pass. */
-	private static boolean includes(QualificationLevel higher, QualificationLevel lower) {
-		return switch (higher) {
-			case TENTH -> false;
-			case TWELFTH, ITI, DIPLOMA -> lower == QualificationLevel.TENTH;
-			case UG -> lower == QualificationLevel.TENTH || lower == QualificationLevel.TWELFTH;
-			case PG -> lower == QualificationLevel.UG || includes(QualificationLevel.UG, lower);
-			case PHD -> lower == QualificationLevel.PG || includes(QualificationLevel.PG, lower);
-		};
 	}
 }

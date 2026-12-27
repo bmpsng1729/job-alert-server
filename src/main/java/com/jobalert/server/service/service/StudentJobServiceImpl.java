@@ -65,17 +65,19 @@ class StudentJobServiceImpl implements StudentJobUseCase {
 		List<StudentJob> applied = findApplied(profile, appliedTimes);
 		JobCounts counts = new JobCounts(todo.size(), applied.size(), missed.size());
 
-		// Step 2: pick the list that was asked for and sort it.
-		List<StudentJob> jobs = todo;
-		if (view == JobView.APPLIED) {
-			jobs = applied;
-		} else if (view == JobView.MISSED) {
-			jobs = missed;
+		// Step 2: sort the lists and pick the one that was asked for.
+		sortJobs(todo, sort);
+		sortJobs(applied, sort);
+		sortJobs(missed, sort);
+		List<StudentJob> jobs = new ArrayList<>();
+		if (view == JobView.TODO || view == JobView.ALL) {
+			jobs.addAll(todo);
 		}
-		if (sort == JobSort.SALARY) {
-			jobs.sort(this::compareBySalary);
-		} else {
-			jobs.sort(this::compareByLastDate);
+		if (view == JobView.APPLIED || view == JobView.ALL) {
+			jobs.addAll(applied);
+		}
+		if (view == JobView.MISSED) {
+			jobs.addAll(missed);
 		}
 
 		// Step 3: cut out the page.
@@ -111,6 +113,30 @@ class StudentJobServiceImpl implements StudentJobUseCase {
 		}
 
 		return new StudentJobDetails(details, appliedAt, isClosed(job), fee, eligiblePosts);
+	}
+
+	@Override
+	@Transactional
+	public void markApplied(Long userId, Long jobId) {
+		// Throws JobNotFoundException if the student may not see this job.
+		StudentJobDetails job = getDetails(userId, jobId);
+		if (job.appliedAt() == null) {
+			jobRepository.saveApplied(userId, jobId, Instant.now());
+		}
+	}
+
+	@Override
+	@Transactional
+	public void unmarkApplied(Long userId, Long jobId) {
+		jobRepository.deleteApplied(userId, jobId);
+	}
+
+	private void sortJobs(List<StudentJob> jobs, JobSort sort) {
+		if (sort == JobSort.SALARY) {
+			jobs.sort(this::compareBySalary);
+		} else {
+			jobs.sort(this::compareByLastDate);
+		}
 	}
 
 	private boolean isClosed(Job job) {

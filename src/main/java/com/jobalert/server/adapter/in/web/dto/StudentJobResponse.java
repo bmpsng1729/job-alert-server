@@ -10,7 +10,7 @@ import java.util.List;
 
 /** One row of the job list. startingPay is the best starting pay among the eligible posts. */
 public record StudentJobResponse(Long id, String organisation, String advtNo, String title, LocalDate applyStart,
-		LocalDate applyEnd, LocalDate examDate, Instant appliedAt, Integer startingPay,
+		LocalDate applyEnd, LocalDate examDate, String officialUrl, Instant appliedAt, Integer startingPay,
 		List<EligiblePostResponse> eligiblePosts) {
 
 	public static StudentJobResponse of(StudentJob studentJob) {
@@ -20,6 +20,6 @@ public record StudentJobResponse(Long id, String organisation, String advtNo, St
 		}
 		Job job = studentJob.job();
 		return new StudentJobResponse(job.id(), job.organisation(), job.advtNo(), job.title(), job.applyStart(),
-				job.applyEnd(), job.examDate(), studentJob.appliedAt(), studentJob.startingPay(), posts);
+				job.applyEnd(), job.examDate(), job.officialUrl(), studentJob.appliedAt(), studentJob.startingPay(), posts);
 	}
 }

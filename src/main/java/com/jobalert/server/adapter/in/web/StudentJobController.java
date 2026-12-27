@@ -14,10 +14,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,10 +37,10 @@ public class StudentJobController {
 
 	@GetMapping
 	@Operation(summary = "List the student's jobs",
-			description = "Pages start at 0 and hold 20 jobs. todo and missed list only jobs with a post the student "
+			description = "Pages start at 0 and hold 20 jobs. all lists the todo jobs, then the applied jobs. todo and missed list only jobs with a post the student "
 					+ "is eligible for, and are empty until the profile is saved and its consent is given.")
 	public StudentJobPageResponse getJobs(@AuthenticationPrincipal User user,
-			@Parameter(schema = @Schema(allowableValues = {"todo", "applied", "missed"}, defaultValue = "todo"))
+			@Parameter(schema = @Schema(allowableValues = {"all", "todo", "applied", "missed"}, defaultValue = "todo"))
 			@RequestParam(defaultValue = "todo") String view,
 			@Parameter(schema = @Schema(allowableValues = {"last_date", "salary"}, defaultValue = "last_date"))
 			@RequestParam(defaultValue = "last_date") String sort,
@@ -58,12 +61,28 @@ public class StudentJobController {
 		return StudentJobDetailsResponse.of(result);
 	}
 
+	@PutMapping("/{id}/application")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Mark a job as applied",
+			description = "Doing it again changes nothing. Returns 404 in the same cases as the job details.")
+	public void markApplied(@AuthenticationPrincipal User user, @PathVariable Long id) {
+		studentJobUseCase.markApplied(user.getId(), id);
+	}
+
+	@DeleteMapping("/{id}/application")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Undo the applied mark")
+	public void unmarkApplied(@AuthenticationPrincipal User user, @PathVariable Long id) {
+		studentJobUseCase.unmarkApplied(user.getId(), id);
+	}
+
 	private static JobView textToView(String text) {
 		return switch (text) {
+			case "all" -> JobView.ALL;
 			case "todo" -> JobView.TODO;
 			case "applied" -> JobView.APPLIED;
 			case "missed" -> JobView.MISSED;
-			default -> throw badRequest("view must be todo, applied or missed");
+			default -> throw badRequest("view must be all, todo, applied or missed");
 		};
 	}
 

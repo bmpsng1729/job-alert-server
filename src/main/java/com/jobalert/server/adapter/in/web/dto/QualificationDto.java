@@ -61,7 +61,8 @@ public record QualificationDto(
 		return level.name();
 	}
 
-	private static QualificationLevel textToLevel(String text) {
+	/** Throws IllegalArgumentException if there is no such level. */
+	public static QualificationLevel textToLevel(String text) {
 		if (text.equals("10TH")) {
 			return QualificationLevel.TENTH;
 		}
@@ -72,7 +73,7 @@ public record QualificationDto(
 	}
 
 	/** An empty form field means "not given". */
-	private static String emptyToNull(String text) {
+	static String emptyToNull(String text) {
 		if (text == null || text.isBlank()) {
 			return null;
 		}

@@ -1,6 +1,7 @@
 package com.jobalert.server.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -84,6 +85,7 @@ class AuthTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.user.email").value("student@example.com"))
 				.andExpect(jsonPath("$.user.fullName").value("Sample Student"))
+				.andExpect(jsonPath("$.user.photoUrl").value("https://example.com/photo.jpg"))
 				.andExpect(jsonPath("$.user.status").value("ONBOARDING"))
 				.andExpect(cookie().httpOnly("session", true))
 				.andExpect(cookie().secure("session", true))
@@ -103,6 +105,16 @@ class AuthTests {
 				.andExpect(status().isOk());
 
 		assertThat(users.findAll()).singleElement().extracting(JpaUserEntity::getEmail).isEqualTo("new@example.com");
+	}
+
+	@Test
+	void aPhotoThatCannotBeUsedIsLeftOut() throws Exception {
+		String tooLong = "https://example.com/" + "a".repeat(1000);
+		for (String picture : new String[] {null, "http://example.com/photo.jpg", tooLong}) {
+			signIn(googleToken(claims -> claims.claim("picture", picture)))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.user.photoUrl").value(nullValue()));
+		}
 	}
 
 	@Test
@@ -142,7 +154,7 @@ class AuthTests {
 
 	@Test
 	void blockedUsersLoseAccessAtOnce() throws Exception {
-		User user = userRepository.save(User.register("google-123", "student@example.com", "Sample Student"));
+		User user = userRepository.save(User.register("google-123", "student@example.com", "Sample Student", null));
 		Cookie session = new Cookie("session", sessions.createCookie(user.getId()).getValue());
 		mvc.perform(get("/auth/me").cookie(session)).andExpect(status().isOk());
 
@@ -199,6 +211,7 @@ class AuthTests {
 				.claim("email", "student@example.com")
 				.claim("email_verified", true)
 				.claim("name", "Sample Student")
+				.claim("picture", "https://example.com/photo.jpg")
 				.issueTime(new Date())
 				.expirationTime(Date.from(Instant.now().plusSeconds(3600)));
 		changes.accept(claims);

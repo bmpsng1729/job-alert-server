@@ -37,13 +37,13 @@ public class AuthController {
 		User user = auth.signInWithGoogle(new GoogleSignInCommand(request.credential()));
 		return ResponseEntity.ok()
 				.header(HttpHeaders.SET_COOKIE, sessions.createCookie(user.getId()).toString())
-				.body(SessionResponse.of(user));
+				.body(SessionResponse.of(user, auth.findAdmin(user)));
 	}
 
 	@GetMapping("/me")
 	@Operation(summary = "Get the signed-in user")
 	public SessionResponse me(@AuthenticationPrincipal User user) {
-		return SessionResponse.of(user);
+		return SessionResponse.of(user, auth.findAdmin(user));
 	}
 
 	@PostMapping("/logout")

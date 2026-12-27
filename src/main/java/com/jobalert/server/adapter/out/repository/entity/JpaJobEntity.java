@@ -167,6 +167,29 @@ public class JpaJobEntity {
 		return Collections.unmodifiableSet(fees);
 	}
 
+	/** Takes over the details, posts and fees of the other job. Keeps the ID, the source and who created it. */
+	public void replaceWith(JpaJobEntity other) {
+		this.organisation = other.organisation;
+		this.advtNo = other.advtNo;
+		this.title = other.title;
+		this.applyStart = other.applyStart;
+		this.applyEnd = other.applyEnd;
+		this.examDate = other.examDate;
+		this.officialUrl = other.officialUrl;
+		this.notificationPdfUrl = other.notificationPdfUrl;
+		this.howToApply = other.howToApply;
+		this.documentsRequired = other.documentsRequired;
+		this.status = other.status;
+
+		// Removing the old posts from the list also deletes their rows.
+		this.posts.clear();
+		for (JpaJobPostEntity post : other.posts) {
+			addPost(post);
+		}
+		this.fees.clear();
+		this.fees.addAll(other.fees);
+	}
+
 	/** Adds the post and links it back to this job. */
 	public void addPost(JpaJobPostEntity post) {
 		posts.add(post);

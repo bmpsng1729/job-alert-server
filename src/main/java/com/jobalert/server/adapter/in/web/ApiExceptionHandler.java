@@ -4,8 +4,12 @@ import com.jobalert.server.adapter.in.web.dto.ErrorResponse;
 import com.jobalert.server.domain.exception.AccountBlockedException;
 import com.jobalert.server.domain.exception.GoogleUnavailableException;
 import com.jobalert.server.domain.exception.InvalidGoogleTokenException;
+import com.jobalert.server.domain.exception.InvalidJobException;
 import com.jobalert.server.domain.exception.InvalidProfileException;
+import com.jobalert.server.domain.exception.JobAlreadyExistsException;
+import com.jobalert.server.domain.exception.JobInUseException;
 import com.jobalert.server.domain.exception.JobNotFoundException;
+import com.jobalert.server.domain.exception.NotAnAdminException;
 import com.jobalert.server.domain.exception.ProfileConsentMissingException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,6 +58,30 @@ public class ApiExceptionHandler {
 	@ExceptionHandler
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	ErrorResponse handle(JobNotFoundException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.FORBIDDEN)
+	ErrorResponse handle(NotAnAdminException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse handle(InvalidJobException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.CONFLICT)
+	ErrorResponse handle(JobAlreadyExistsException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.CONFLICT)
+	ErrorResponse handle(JobInUseException e) {
 		return new ErrorResponse(e.getMessage());
 	}
 

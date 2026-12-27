@@ -37,28 +37,28 @@ class UserRepositoryAdapterTests {
 
 	@Test
 	void updatingFromGoogleKeepsEveryOtherField() {
-		User user = adapter.save(new User(null, "google-1", "old@example.com", "Old Name", "+910000000001", VERIFIED,
+		User user = adapter.save(new User(null, "google-1", "old@example.com", "Old Name", "https://example.com/old.jpg", "+910000000001", VERIFIED,
 				UserStatus.ACTIVE, CREATED));
 
-		user.updateFromGoogle("new@example.com", "New Name");
+		user.updateFromGoogle("new@example.com", "New Name", "https://example.com/new.jpg");
 		adapter.save(user);
 
 		assertThat(adapter.findById(user.getId())).get().usingRecursiveComparison()
-				.isEqualTo(new User(user.getId(), "google-1", "new@example.com", "New Name", "+910000000001", VERIFIED,
+				.isEqualTo(new User(user.getId(), "google-1", "new@example.com", "New Name", "https://example.com/new.jpg", "+910000000001", VERIFIED,
 						UserStatus.ACTIVE, CREATED));
 	}
 
 	@Test
 	void aSecondUserForTheSameGoogleAccountIsRefused() {
-		adapter.save(User.register("google-1", "a@example.com", "A"));
+		adapter.save(User.register("google-1", "a@example.com", "A", null));
 
-		assertThatThrownBy(() -> adapter.save(User.register("google-1", "b@example.com", "B")))
+		assertThatThrownBy(() -> adapter.save(User.register("google-1", "b@example.com", "B", null)))
 				.isInstanceOf(UserAlreadyExistsException.class);
 	}
 
 	@Test
 	void otherDatabaseErrorsAreNotReportedAsADuplicate() {
-		assertThatThrownBy(() -> adapter.save(User.register("google-1", null, "A")))
+		assertThatThrownBy(() -> adapter.save(User.register("google-1", null, "A", null)))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 }
