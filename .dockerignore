@@ -1,0 +1,6 @@
+# Files that must not go into the Docker image.
+.env
+.git
+.idea
+target
+deploy
