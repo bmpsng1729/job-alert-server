@@ -4,20 +4,19 @@ import com.jobalert.server.adapter.out.repository.entity.JpaUserEntity;
 import com.jobalert.server.domain.model.Category;
 import com.jobalert.server.domain.model.Gender;
 import com.jobalert.server.domain.model.QualificationLevel;
-import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface UserJpaRepository extends JpaRepository<JpaUserEntity, Long> {
 
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	/** Locks the user row until the transaction ends. Plain SQL, because TiDB refuses the "for update of" that @Lock adds. */
+	@Query(value = "SELECT * FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
 	Optional<JpaUserEntity> findWithLockById(Long id);
 
 	Optional<JpaUserEntity> findByGoogleSub(String googleSub);
