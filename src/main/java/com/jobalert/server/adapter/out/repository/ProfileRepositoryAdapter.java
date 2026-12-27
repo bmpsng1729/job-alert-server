@@ -35,6 +35,12 @@ class ProfileRepositoryAdapter implements ProfileRepository {
 	}
 
 	@Override
+	public void delete(Long userId) {
+		qualifications.deleteByUserId(userId);
+		profiles.deleteById(userId);
+	}
+
+	@Override
 	public void save(Profile profile) {
 		profiles.save(mapper.toEntity(profile));
 

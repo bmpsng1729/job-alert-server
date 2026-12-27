@@ -2,12 +2,14 @@ package com.jobalert.server.service.service;
 
 import com.jobalert.server.domain.exception.InvalidProfileException;
 import com.jobalert.server.domain.exception.ProfileConsentMissingException;
+import com.jobalert.server.domain.exception.UnderAgeException;
 import com.jobalert.server.domain.model.Consent;
 import com.jobalert.server.domain.model.ConsentPurpose;
 import com.jobalert.server.domain.model.Profile;
 import com.jobalert.server.domain.model.Qualification;
 import com.jobalert.server.domain.model.QualificationStatus;
 import com.jobalert.server.domain.model.User;
+import com.jobalert.server.domain.model.UserStatus;
 import com.jobalert.server.service.command.UpdateProfileCommand;
 import com.jobalert.server.service.port.in.ProfileUseCase;
 import com.jobalert.server.service.port.out.ConsentRepository;
@@ -46,8 +48,9 @@ class ProfileServiceImpl implements ProfileUseCase {
 		return profileRepository.findByUserId(userId);
 	}
 
+	/** noRollbackFor: the account of a student under 18 must stay deleted. */
 	@Override
-	@Transactional
+	@Transactional(noRollbackFor = UnderAgeException.class)
 	public Profile update(UpdateProfileCommand command) {
 		Long userId = command.userId();
 
@@ -59,7 +62,7 @@ class ProfileServiceImpl implements ProfileUseCase {
 			throw new ProfileConsentMissingException();
 		}
 		LocalDate today = LocalDate.now(INDIA);
-		checkAge(command.dob(), today);
+		checkAge(user, command.dob(), today);
 		checkPassingYears(command, today);
 
 		// Step 3: save the profile. The database stores microseconds.
@@ -85,10 +88,16 @@ class ProfileServiceImpl implements ProfileUseCase {
 		return false;
 	}
 
-	private void checkAge(LocalDate dob, LocalDate today) {
+	private void checkAge(User user, LocalDate dob, LocalDate today) {
 		int age = Period.between(dob, today).getYears();
 		if (age < MIN_AGE) {
-			throw new InvalidProfileException("You must be " + MIN_AGE + " or older to use this service.");
+			String message = "You must be " + MIN_AGE + " or older to use this service.";
+			if (user.getStatus() == UserStatus.ONBOARDING) {
+				// We now know that this person is under 18, so keep nothing about them.
+				userRepository.delete(user.getId());
+				message = message + " Your account has been deleted.";
+			}
+			throw new UnderAgeException(message);
 		}
 		if (age > MAX_AGE) {
 			throw new InvalidProfileException("Check the date of birth.");

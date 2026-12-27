@@ -2,6 +2,8 @@ package com.jobalert.server.adapter.in.web;
 
 import com.jobalert.server.adapter.in.web.dto.ErrorResponse;
 import com.jobalert.server.domain.exception.AccountBlockedException;
+import com.jobalert.server.domain.exception.AgeNotConfirmedException;
+import com.jobalert.server.domain.exception.UnderAgeException;
 import com.jobalert.server.domain.exception.GoogleUnavailableException;
 import com.jobalert.server.domain.exception.InvalidGoogleTokenException;
 import com.jobalert.server.domain.exception.InvalidJobException;
@@ -46,6 +48,18 @@ public class ApiExceptionHandler {
 	@ExceptionHandler
 	@ResponseStatus(HttpStatus.FORBIDDEN)
 	ErrorResponse handle(ProfileConsentMissingException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.FORBIDDEN)
+	ErrorResponse handle(AgeNotConfirmedException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
+	@ExceptionHandler
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse handle(UnderAgeException e) {
 		return new ErrorResponse(e.getMessage());
 	}
 

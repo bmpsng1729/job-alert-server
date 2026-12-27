@@ -2,9 +2,13 @@ package com.jobalert.server.service.service;
 
 import com.jobalert.server.domain.model.Consent;
 import com.jobalert.server.domain.model.ConsentPurpose;
+import com.jobalert.server.domain.model.User;
 import com.jobalert.server.service.command.UpdateConsentsCommand;
 import com.jobalert.server.service.port.in.ConsentUseCase;
 import com.jobalert.server.service.port.out.ConsentRepository;
+import com.jobalert.server.service.port.out.JobRepository;
+import com.jobalert.server.service.port.out.ProfileRepository;
+import com.jobalert.server.service.port.out.UserRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 class ConsentServiceImpl implements ConsentUseCase {
 
 	private final ConsentRepository consentRepository;
+	private final ProfileRepository profileRepository;
+	private final JobRepository jobRepository;
+	private final UserRepository userRepository;
 
-	ConsentServiceImpl(ConsentRepository consentRepository) {
+	ConsentServiceImpl(ConsentRepository consentRepository, ProfileRepository profileRepository,
+			JobRepository jobRepository, UserRepository userRepository) {
 		this.consentRepository = consentRepository;
+		this.profileRepository = profileRepository;
+		this.jobRepository = jobRepository;
+		this.userRepository = userRepository;
 	}
 
 	@Override
@@ -30,9 +41,20 @@ class ConsentServiceImpl implements ConsentUseCase {
 		Long userId = command.userId();
 		String noticeVersion = command.noticeVersion();
 
+		// Lock the user first, so a profile save at the same moment waits.
+		User user = userRepository.findByIdForUpdate(userId).orElseThrow();
+
 		updateOne(userId, noticeVersion, ConsentPurpose.PROFILE, command.profile());
 		updateOne(userId, noticeVersion, ConsentPurpose.EMAIL_ALERTS, command.emailAlerts());
 		updateOne(userId, noticeVersion, ConsentPurpose.WHATSAPP_ALERTS, command.whatsappAlerts());
+
+		// Without consent there is no reason to keep the profile.
+		if (!command.profile()) {
+			profileRepository.delete(userId);
+			jobRepository.deleteAllApplied(userId);
+			user.restartOnboarding();
+			userRepository.save(user);
+		}
 
 		return consentRepository.findActiveByUserId(userId);
 	}

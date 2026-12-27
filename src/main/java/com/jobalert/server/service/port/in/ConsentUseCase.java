@@ -11,6 +11,7 @@ public interface ConsentUseCase {
 
 	/**
 	 * Gives and withdraws consent to match the command, and returns the active consents.
+	 * Without the profile consent, the saved profile and applied marks are deleted.
 	 * Agreeing again to a different notice version is recorded as a new consent.
 	 */
 	List<Consent> update(UpdateConsentsCommand command);

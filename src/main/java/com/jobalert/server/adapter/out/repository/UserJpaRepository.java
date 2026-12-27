@@ -11,7 +11,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface UserJpaRepository extends JpaRepository<JpaUserEntity, Long> {
 
@@ -19,6 +21,15 @@ public interface UserJpaRepository extends JpaRepository<JpaUserEntity, Long> {
 	Optional<JpaUserEntity> findWithLockById(Long id);
 
 	Optional<JpaUserEntity> findByGoogleSub(String googleSub);
+
+	/** session_version is not in JpaUserEntity, so saving a user can never put back an old number. */
+	@Query(value = "SELECT session_version FROM users WHERE id = :id", nativeQuery = true)
+	Optional<Integer> findSessionVersion(Long id);
+
+	@Modifying
+	@Transactional
+	@Query(value = "UPDATE users SET session_version = session_version + 1 WHERE id = :id", nativeQuery = true)
+	void raiseSessionVersion(Long id);
 
 	/**
 	 * Finds users with a profile and an active profile consent, newest first. A null value means any.

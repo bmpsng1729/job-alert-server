@@ -1,0 +1,26 @@
+# Web server settings. Copy to /etc/caddy/Caddyfile and replace example.in with your domain.
+# Caddy gets the HTTPS certificates by itself. It keeps no visitor log unless you add one: a visitor log holds
+# internet addresses, so the privacy notice would have to say so first.
+
+example.in {
+	root * /var/www/job-alert
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	# Every address opens the React app, so refreshing a page such as /jobs works.
+	try_files {path} /index.html
+	file_server
+}
+
+www.example.in {
+	redir https://example.in{uri} permanent
+}
+
+api.example.in {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:4000
+}

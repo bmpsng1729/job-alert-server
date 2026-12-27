@@ -35,6 +35,21 @@ class UserRepositoryAdapter implements UserRepository {
 	}
 
 	@Override
+	public void delete(Long id) {
+		users.deleteById(id);
+	}
+
+	@Override
+	public Optional<Integer> findSessionVersion(Long id) {
+		return users.findSessionVersion(id);
+	}
+
+	@Override
+	public void endSessions(Long id) {
+		users.raiseSessionVersion(id);
+	}
+
+	@Override
 	public User save(User user) {
 		try {
 			return mapper.toDomain(users.save(mapper.toEntity(user)));

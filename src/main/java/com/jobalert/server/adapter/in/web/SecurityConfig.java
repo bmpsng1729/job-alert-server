@@ -74,7 +74,7 @@ public class SecurityConfig {
 						// Public routes ignore the cookie, so an expired one cannot block signing in again.
 						.bearerTokenResolver(request -> publicRoutes.matches(request) ? null : sessionToken(request))
 						.authenticationEntryPoint(notSignedIn)
-						.jwt(jwt -> jwt.decoder(sessions.decoder()).jwtAuthenticationConverter(loadUser(users, admins))))
+						.jwt(jwt -> jwt.decoder(sessions.decoder()).jwtAuthenticationConverter(loadUser(sessions, users, admins))))
 				.exceptionHandling(errors -> errors
 						.authenticationEntryPoint(notSignedIn)
 						.accessDeniedHandler(notAllowed))
@@ -87,9 +87,12 @@ public class SecurityConfig {
 	}
 
 	/** Reads the user on every request, so blocking an account or removing an admin takes effect at once. */
-	private static Converter<Jwt, AbstractAuthenticationToken> loadUser(UserRepository users,
+	private static Converter<Jwt, AbstractAuthenticationToken> loadUser(SessionTokens sessions, UserRepository users,
 			AdminRepository admins) {
 		return jwt -> {
+			if (!sessions.isCurrent(jwt)) {
+				throw new InvalidBearerTokenException("This login has ended");
+			}
 			User user = users.findById(Long.valueOf(jwt.getSubject()))
 					.filter(found -> !found.isBlocked())
 					.orElseThrow(() -> new InvalidBearerTokenException("Account is not available"));

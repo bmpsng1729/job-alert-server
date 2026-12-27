@@ -221,6 +221,22 @@ class StudentJobTests {
 		assertEmpty("");
 	}
 
+	/** The profile form does not ask for subject or marks, so we do not know if the student is eligible. */
+	@Test
+	void neverShowsPostsThatNeedASubjectOrMarks() throws Exception {
+		Long id = job("Open", today, 100);
+		jdbc.update("UPDATE post_qualifications SET discipline = 'Law'");
+		assertEmpty("?view=all");
+		mvc.perform(get("/me/jobs/" + id).cookie(session)).andExpect(status().isNotFound());
+
+		jdbc.update("UPDATE post_qualifications SET discipline = NULL, min_percentage = 0");
+		assertEmpty("?view=all");
+		mvc.perform(get("/me/jobs/" + id).cookie(session)).andExpect(status().isNotFound());
+
+		jdbc.update("UPDATE post_qualifications SET min_percentage = NULL");
+		assertTitles("?view=all", "Open");
+	}
+
 	@Test
 	void studentsHaveTheirOwnLists() throws Exception {
 		Long jobId = job("Open", today, 100);

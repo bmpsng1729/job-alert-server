@@ -9,4 +9,7 @@ public interface ProfileRepository {
 
 	/** Saves the profile and replaces all qualifications of the student. */
 	void save(Profile profile);
+
+	/** Deletes the profile and all qualifications. Does nothing if there are none. */
+	void delete(Long userId);
 }

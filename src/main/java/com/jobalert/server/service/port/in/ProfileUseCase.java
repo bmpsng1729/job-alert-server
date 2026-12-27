@@ -13,6 +13,8 @@ public interface ProfileUseCase {
 	 * Saves the profile, replaces all qualifications and makes a new account active.
 	 *
 	 * @throws com.jobalert.server.domain.exception.ProfileConsentMissingException if the student has not agreed to it
+	 * @throws com.jobalert.server.domain.exception.UnderAgeException if the student is under 18. An account that
+	 *         has no profile yet is deleted then.
 	 * @throws com.jobalert.server.domain.exception.InvalidProfileException if the profile breaks a rule
 	 */
 	Profile update(UpdateProfileCommand command);

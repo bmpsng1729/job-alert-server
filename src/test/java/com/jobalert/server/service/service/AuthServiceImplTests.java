@@ -24,6 +24,6 @@ class AuthServiceImplTests {
 		var service = new AuthServiceImpl(
 				token -> new GoogleAccount("google-1", "a@example.com", "A", null), users, mock());
 
-		assertThat(service.signInWithGoogle(new GoogleSignInCommand("token"))).isSameAs(createdByTheOther);
+		assertThat(service.signInWithGoogle(new GoogleSignInCommand("token", true))).isSameAs(createdByTheOther);
 	}
 }

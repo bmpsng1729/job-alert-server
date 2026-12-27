@@ -10,7 +10,7 @@ The React frontend is in the `job-alert-client` repo.
 2. Run `.\mvnw.cmd spring-boot:run`
 
 - API: http://localhost:4000
-- Swagger UI: http://localhost:4000/swagger-ui.html (set `SWAGGER_ENABLED=false` in production)
+- Swagger UI: http://localhost:4000/swagger-ui.html (only if `.env` has `SWAGGER_ENABLED=true`; it is off by default)
 
 To run without MySQL, on a temporary in-memory database:
 `.\mvnw.cmd spring-boot:test-run "-Dspring-boot.run.profiles=test"`
@@ -26,16 +26,18 @@ domain                     core business concepts, plain Java
   policy                   business rules: EligibilityPolicy, QualificationPolicy and FeePolicy
 service                    what the app can do
   port/in                  interfaces for what the app offers: AuthUseCase, ConsentUseCase, ProfileUseCase,
-                           StudentJobUseCase, AdminJobUseCase, AdminStudentUseCase
+                           StudentJobUseCase, AdminJobUseCase, AdminStudentUseCase,
+                           AccountUseCase
   port/out                 interfaces for what the app needs: UserRepository, ConsentRepository, ProfileRepository,
                            JobRepository, StudentRepository, AdminRepository, AuditLogRepository, GoogleTokenPort
   command                  inputs to the use cases
   service                  the use cases: AuthServiceImpl, ConsentServiceImpl, ProfileServiceImpl,
-                           StudentJobServiceImpl, AdminJobServiceImpl, AdminStudentServiceImpl
+                           StudentJobServiceImpl, AdminJobServiceImpl, AdminStudentServiceImpl,
+                           AccountServiceImpl
 adapter                    connects the app to the outside world
   in/web                   controllers, error handling, route security
     dto                    JSON shapes of requests and responses
-    security               login session token and cookie
+    security               login session token and cookie, sign-in limit
   out/repository           saves and loads data
     entity                 JPA classes that match the tables
     mapper                 converts entity <-> domain model
@@ -50,8 +52,14 @@ config                     Swagger and CORS settings
 `ArchitectureTests` fails the build when one of these rules is broken.
 
 ## Login
-- `POST /auth/google` takes `{"credential": "<Google ID token>"}`, creates or updates the user and sets
-  an httpOnly `session` cookie. `GET /auth/me` returns the user. `POST /auth/logout` clears the cookie.
+- `POST /auth/google` takes `{"credential": "<Google ID token>", "adultConfirmed": true}`, creates or updates the user
+  and sets an httpOnly `session` cookie. Without `adultConfirmed` a new user gets 403 and nothing is saved.
+- `GET /auth/me` returns the user.
+- `POST /auth/logout` signs the user out on all devices: it raises `users.session_version`, and a login made with an
+  older number no longer works.
+- Each internet address gets 20 sign-in tries a minute, then 429 (`SIGN_IN_TRIES_PER_MINUTE`). The counts are in memory,
+  so this works only while one copy of the server runs. Behind Caddy or nginx set `FORWARD_HEADERS=native`.
+- CSRF tokens are not used. The cookie is `SameSite=Lax`, and CORS refuses other sites.
 - The user's `photoUrl` is their Google photo, updated at each sign-in. It is `null` if there is none.
 - Every new route needs a login unless it is added to `PUBLIC_ROUTES` in `SecurityConfig`.
 - Routes under `/admin` also need an admin. See Admin below.
@@ -62,7 +70,8 @@ config                     Swagger and CORS settings
 - `GET /me/consents` returns the current choice for `profile`, `emailAlerts` and `whatsappAlerts`.
 - `PUT /me/consents` takes all three choices and the notice version the student was shown:
   `{"noticeVersion": "v1", "profile": true, "emailAlerts": true, "whatsappAlerts": false}`.
-  `false` withdraws consent. Old rows are kept as history, and a new notice version is saved as a new consent.
+  `false` withdraws consent. Without the profile consent, the profile, qualifications and applied marks are deleted and
+  the account goes back to `ONBOARDING`. The website always sends `false` for the two alerts for now. Old rows are kept as history, and a new notice version is saved as a new consent.
 
 ## Profile
 - `GET /me/profile` returns the profile and qualifications. Before the first save every field is `null` and
@@ -83,7 +92,12 @@ config                     Swagger and CORS settings
 
 - In a qualification only `level` and `status` are required.
 - The student must have given the `profile` consent (otherwise 403) and be 18 or older (otherwise 400).
+  If a student without a profile gives a date of birth under 18, the account is deleted.
 - The first save changes the account from `ONBOARDING` to `ACTIVE`.
+
+## My data
+- `GET /me/data` returns everything stored about the student: account, profile, all consents and applied jobs.
+- `DELETE /me` deletes the account with all of that, and returns 204. It cannot be undone.
 
 ## My jobs
 `GET /me/jobs?view=todo&sort=last_date&page=0` returns one page of 20 jobs. All three parameters are optional,
@@ -189,6 +203,19 @@ because jobs and audit logs point to it. Removing an email removes the access; t
 ## Test
 `.\mvnw.cmd test` (uses the in-memory database)
 
+## Production
+The files are in `deploy`, and the steps are in `DEPLOY.md` of the `job-alert-client` repo.
+- `Caddyfile`, `job-alert.service` and `production.env.example`: web server, service and settings.
+- `backup.sh` makes an encrypted backup and deletes backups older than 14 days. `restore.sh` puts one into an empty
+  database.
+
 ## Database changes
-Add a new file in `src/main/resources/db/migration`, such as `V3__add_language_to_users.sql`.
+Add a new file in `src/main/resources/db/migration`, such as `V4__add_language_to_users.sql`.
 Flyway runs it on the next start. Never edit a migration that has already run.
+
+## Free hosting: Render and TiDB Cloud
+For a small start. The steps are in `DEPLOY.md` of the `job-alert-client` repo.
+- `Dockerfile`: how Render builds and starts the backend.
+- `deploy/render.env.example`: the settings to type into Render.
+- TiDB ignores `CHECK` rules unless `tidb_enable_check_constraint` is on, so turn it on before the first start.
+- TiDB's free plan keeps one daily backup for 1 day. `backup.sh` does not run on Render.

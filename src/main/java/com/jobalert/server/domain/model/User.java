@@ -48,6 +48,13 @@ public class User {
 		}
 	}
 
+	/** The profile was removed, so an active account must fill it in again. */
+	public void restartOnboarding() {
+		if (status == UserStatus.ACTIVE) {
+			status = UserStatus.ONBOARDING;
+		}
+	}
+
 	public void block() {
 		status = UserStatus.BLOCKED;
 	}

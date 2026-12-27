@@ -1,0 +1,18 @@
+# Keeps the backend running. Copy to /etc/systemd/system/job-alert.service
+[Unit]
+Description=Job Alert backend
+After=network.target mysql.service
+
+[Service]
+User=jobalert
+WorkingDirectory=/opt/job-alert
+EnvironmentFile=/etc/job-alert.env
+ExecStart=/usr/bin/java -Xmx512m -jar /opt/job-alert/job-alert-server.jar
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

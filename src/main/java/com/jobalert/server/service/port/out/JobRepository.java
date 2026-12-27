@@ -32,6 +32,8 @@ public interface JobRepository {
 	/** Does nothing if the student had not applied for the job. */
 	void deleteApplied(Long userId, Long jobId);
 
+	void deleteAllApplied(Long userId);
+
 	/**
 	 * Returns one page of all jobs, newest first. A null status means any. If levels is not empty, only jobs
 	 * with a post that asks for one of those levels are returned.

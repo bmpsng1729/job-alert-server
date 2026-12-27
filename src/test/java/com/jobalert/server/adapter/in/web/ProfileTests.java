@@ -186,9 +186,23 @@ class ProfileTests {
 	void studentsMustBeAdults() throws Exception {
 		LocalDate turns18Today = LocalDate.now(ZoneId.of("Asia/Kolkata")).minusYears(18);
 
-		refuses(profile(turns18Today.plusDays(1).toString(), TENTH), "You must be 18 or older to use this service.");
 		refuses(profile("0201-02-03", TENTH), "Check the date of birth.");
 		send(profile(turns18Today.toString(), TENTH)).andExpect(status().isOk());
+
+		// A wrong edit of a finished profile changes nothing.
+		refuses(profile(turns18Today.plusDays(1).toString(), TENTH), "You must be 18 or older to use this service.");
+		read(session).andExpect(jsonPath("$.dob").value(turns18Today.toString()));
+	}
+
+	@Test
+	void keepsNothingAboutANewStudentUnder18() throws Exception {
+		LocalDate tooYoung = LocalDate.now(ZoneId.of("Asia/Kolkata")).minusYears(18).plusDays(1);
+
+		refuses(profile(tooYoung.toString(), TENTH),
+				"You must be 18 or older to use this service. Your account has been deleted.");
+
+		assertThat(users.count()).isZero();
+		read(session).andExpect(status().isUnauthorized());
 	}
 
 	@Test

@@ -29,6 +29,15 @@ class ConsentRepositoryAdapter implements ConsentRepository {
 	}
 
 	@Override
+	public List<Consent> findAllByUserId(Long userId) {
+		List<Consent> consents = new ArrayList<>();
+		for (JpaConsentEntity entity : jpaRepository.findByUserIdOrderById(userId)) {
+			consents.add(mapper.toDomain(entity));
+		}
+		return consents;
+	}
+
+	@Override
 	public Consent save(Consent consent) {
 		JpaConsentEntity savedEntity = jpaRepository.save(mapper.toEntity(consent));
 		return mapper.toDomain(savedEntity);

@@ -1,6 +1,7 @@
 package com.jobalert.server.service.service;
 
 import com.jobalert.server.domain.exception.AccountBlockedException;
+import com.jobalert.server.domain.exception.AgeNotConfirmedException;
 import com.jobalert.server.domain.exception.UserAlreadyExistsException;
 import com.jobalert.server.domain.model.Admin;
 import com.jobalert.server.domain.model.GoogleAccount;
@@ -30,9 +31,16 @@ class AuthServiceImpl implements AuthUseCase {
 	@Override
 	public User signInWithGoogle(GoogleSignInCommand command) {
 		GoogleAccount account = google.verify(command.idToken());
-		User user = users.findByGoogleSub(account.sub())
-				.map(existing -> refresh(existing, account))
-				.orElseGet(() -> create(account));
+		Optional<User> existing = users.findByGoogleSub(account.sub());
+		User user;
+		if (existing.isPresent()) {
+			user = refresh(existing.get(), account);
+		} else if (command.adultConfirmed()) {
+			user = create(account);
+		} else {
+			// Do not save anything about someone who may be a child.
+			throw new AgeNotConfirmedException();
+		}
 		if (user.isBlocked()) {
 			throw new AccountBlockedException();
 		}

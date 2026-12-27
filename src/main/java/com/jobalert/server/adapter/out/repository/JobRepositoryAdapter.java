@@ -80,6 +80,11 @@ class JobRepositoryAdapter implements JobRepository {
 	}
 
 	@Override
+	public void deleteAllApplied(Long userId) {
+		userJobs.deleteByIdUserId(userId);
+	}
+
+	@Override
 	public JobPage findPage(JobStatus status, List<QualificationLevel> levels, int page, int size) {
 		Page<JpaJobEntity> result = jobs.findPage(status, levels.isEmpty(), levels, PageRequest.of(page, size));
 		List<JobDetails> details = new ArrayList<>();

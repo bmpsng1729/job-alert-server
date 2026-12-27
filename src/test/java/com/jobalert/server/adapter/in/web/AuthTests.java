@@ -173,10 +173,59 @@ class AuthTests {
 	}
 
 	@Test
+	void signingOutEndsTheLoginItself() throws Exception {
+		Cookie session = signIn(googleToken(claims -> {})).andReturn().getResponse().getCookie("session");
+
+		mvc.perform(post("/auth/logout").cookie(session)).andExpect(status().isNoContent());
+
+		// A copy of the old cookie does not work any more, and cannot end a newer login.
+		mvc.perform(get("/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+		Cookie newSession = signIn(googleToken(claims -> {})).andReturn().getResponse().getCookie("session");
+		mvc.perform(post("/auth/logout").cookie(session)).andExpect(status().isNoContent());
+		mvc.perform(get("/auth/me").cookie(newSession)).andExpect(status().isOk());
+	}
+
+	@Test
+	void savesNothingUntilANewStudentConfirmsTheirAge() throws Exception {
+		String withoutAge = "{\"credential\":\"" + googleToken(claims -> {}) + "\"}";
+
+		mvc.perform(post("/auth/google").contentType(MediaType.APPLICATION_JSON).content(withoutAge))
+				.andExpect(status().isForbidden())
+				.andExpect(cookie().doesNotExist("session"))
+				.andExpect(jsonPath("$.error").value("Confirm that you are 18 or older before you sign in."));
+		assertThat(users.count()).isZero();
+
+		// Someone who has an account confirmed it before.
+		signIn(googleToken(claims -> {})).andExpect(status().isOk());
+		mvc.perform(post("/auth/google").contentType(MediaType.APPLICATION_JSON).content(withoutAge))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void limitsSignInTriesFromOneAddress() throws Exception {
+		// The test settings allow 50 in a minute. 101 tries go over that even if a new minute starts on the way.
+		int refused = 0;
+		for (int i = 0; i < 101; i++) {
+			int status = mvc.perform(post("/auth/google").contentType(MediaType.APPLICATION_JSON)
+							.content("{\"credential\":\"bad\"}")
+							.with(request -> {
+								request.setRemoteAddr("10.0.0.9");
+								return request;
+							}))
+					.andReturn().getResponse().getStatus();
+			if (status == 429) {
+				refused = refused + 1;
+			}
+		}
+		assertThat(refused).isPositive();
+		signIn(googleToken(claims -> {})).andExpect(status().isOk());
+	}
+
+	@Test
 	void aBadCookieDoesNotBlockSigningInAgain() throws Exception {
 		mvc.perform(post("/auth/google").cookie(new Cookie("session", "old"))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"credential\":\"" + googleToken(claims -> {}) + "\"}"))
+						.content("{\"credential\":\"" + googleToken(claims -> {}) + "\",\"adultConfirmed\":true}"))
 				.andExpect(status().isOk());
 	}
 
@@ -196,7 +245,7 @@ class AuthTests {
 	private ResultActions signIn(String credential) throws Exception {
 		return mvc.perform(post("/auth/google")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"credential\":\"" + credential + "\"}"));
+				.content("{\"credential\":\"" + credential + "\",\"adultConfirmed\":true}"));
 	}
 
 	private static String googleToken(Consumer<JWTClaimsSet.Builder> changes) throws Exception {

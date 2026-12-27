@@ -9,4 +9,6 @@ public interface UserJobJpaRepository extends JpaRepository<JpaUserJobEntity, Us
 
 	/** Reads userId inside the primary key. */
 	List<JpaUserJobEntity> findByIdUserId(Long userId);
+
+	void deleteByIdUserId(Long userId);
 }
